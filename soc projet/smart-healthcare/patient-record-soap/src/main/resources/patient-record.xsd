@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://enicarthage.tn/health/patientrecord"
+           targetNamespace="http://enicarthage.tn/health/patientrecord"
+           elementFormDefault="qualified">
+
+  <!-- verifierDroitsCNAM -->
+  <xs:element name="verifierDroitsCNAMRequest">
+    <xs:complexType><xs:sequence>
+      <xs:element name="patientId" type="xs:string"/>
+      <xs:element name="codeVignetteCNAM" type="xs:string"/>
+      <xs:element name="codeActe" type="xs:string"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="verifierDroitsCNAMResponse">
+    <xs:complexType><xs:sequence>
+      <xs:element name="droitsOuverts" type="xs:boolean"/>
+      <xs:element name="regime" type="xs:string" minOccurs="0"/>
+      <xs:element name="tauxRemboursement" type="xs:int"/>
+      <xs:element name="motif" type="xs:string"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+
+  <!-- emettreFeuilleDeSoins -->
+  <xs:element name="emettreFeuilleDeSoinsRequest">
+    <xs:complexType><xs:sequence>
+      <xs:element name="patientId" type="xs:string"/>
+      <xs:element name="codeActe" type="xs:string"/>
+      <xs:element name="medecinId" type="xs:string"/>
+      <xs:element name="dateActe" type="xs:string"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="emettreFeuilleDeSoinsResponse">
+    <xs:complexType><xs:sequence>
+      <xs:element name="numeroFeuille" type="xs:string"/>
+      <xs:element name="patientId" type="xs:string"/>
+      <xs:element name="codeActe" type="xs:string"/>
+      <xs:element name="montantTotal" type="xs:decimal"/>
+      <xs:element name="tauxRemboursement" type="xs:int"/>
+      <xs:element name="montantRembourse" type="xs:decimal"/>
+      <xs:element name="resteACharge" type="xs:decimal"/>
+      <xs:element name="statut" type="xs:string"/>
+      <xs:element name="signatureCertifiee" type="xs:string"/>
+      <xs:element name="dateEmission" type="xs:string"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+
+  <!-- consulterHistorique -->
+  <xs:complexType name="ActeMedical">
+    <xs:sequence>
+      <xs:element name="numeroFeuille" type="xs:string"/>
+      <xs:element name="dateActe" type="xs:string"/>
+      <xs:element name="codeActe" type="xs:string"/>
+      <xs:element name="libelle" type="xs:string"/>
+      <xs:element name="montantTotal" type="xs:decimal"/>
+      <xs:element name="tauxRemboursement" type="xs:int"/>
+      <xs:element name="montantRembourse" type="xs:decimal"/>
+      <xs:element name="medecinId" type="xs:string"/>
+      <xs:element name="signature" type="xs:string"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:element name="consulterHistoriqueRequest">
+    <xs:complexType><xs:sequence>
+      <xs:element name="patientId" type="xs:string"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="consulterHistoriqueResponse">
+    <xs:complexType><xs:sequence>
+      <xs:element name="patientId" type="xs:string"/>
+      <xs:element name="acte" type="tns:ActeMedical" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+
+  <!-- comparerGaranties -->
+  <xs:complexType name="Garantie">
+    <xs:sequence>
+      <xs:element name="codeActe" type="xs:string"/>
+      <xs:element name="libelle" type="xs:string"/>
+      <xs:element name="tarifBase" type="xs:decimal"/>
+      <xs:element name="tauxRemboursement" type="xs:int"/>
+      <xs:element name="montantRembourse" type="xs:decimal"/>
+      <xs:element name="resteACharge" type="xs:decimal"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:element name="comparerGarantiesRequest">
+    <xs:complexType><xs:sequence>
+      <xs:element name="patientId" type="xs:string"/>
+      <xs:element name="codeActeA" type="xs:string"/>
+      <xs:element name="codeActeB" type="xs:string"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="comparerGarantiesResponse">
+    <xs:complexType><xs:sequence>
+      <xs:element name="garantieA" type="tns:Garantie"/>
+      <xs:element name="garantieB" type="tns:Garantie"/>
+      <xs:element name="meilleureCouverture" type="xs:string"/>
+      <xs:element name="ecartRemboursement" type="xs:decimal"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Healthcare | Portail médical</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="login-screen" class="login-shell">
+    <div class="login-visual">
+      <div class="visual-brand"><span class="brand-mark">+</span> Smart Healthcare</div>
+      <div class="visual-copy">
+        <span class="eyebrow">SOINS CONNECTÉS · SUIVI EN TEMPS RÉEL</span>
+        <h2>La santé,<br>plus proche de vous.</h2>
+        <p>Une plateforme unifiée pour le suivi médical, les alertes et la coordination des soins.</p>
+      </div>
+      <div class="visual-foot"><span class="pulse-dot"></span> Plateforme de santé connectée</div>
+    </div>
+    <div class="login-panel">
+      <div class="login-symbol" aria-hidden="true">✚</div>
+      <span class="login-kicker">ESPACE SÉCURISÉ</span>
+      <h1>Bienvenue</h1>
+      <p>Connectez-vous pour accéder à votre espace médical.</p>
+      <form id="login-form" class="stack">
+        <label>Identifiant <input name="username" autocomplete="username" placeholder="Votre identifiant" required></label>
+        <label>Mot de passe <input name="password" type="password" autocomplete="current-password" placeholder="Votre mot de passe" required></label>
+        <button class="primary" type="submit">Se connecter <span aria-hidden="true">→</span></button>
+      </form>
+      <p id="login-error" role="alert"></p>
+      <div class="login-secure">⌑ Connexion protégée · Données confidentielles</div>
+    </div>
+  </section>
+
+  <aside class="rail" hidden>
+    <h1>Hôpital<br>connecté</h1>
+    <nav id="nav">
+      <button data-view="urgences" data-roles="PRATICIEN,ADMIN" class="on">Urgences à domicile<span>gRPC · orchestration</span></button>
+      <button data-view="praticien" data-roles="PRATICIEN,ADMIN">Tableau de bord médical<span>GraphQL</span></button>
+      <button data-view="patient" data-roles="PATIENT,ADMIN">Espace patient<span>REST</span></button>
+      <button data-view="assurance" data-roles="PRATICIEN,ADMIN">Assurance et dossier certifié<span>SOAP</span></button>
+    </nav>
+    <p class="rail-foot"><span id="account-label"></span><br><span id="link-state">Flux temps réel : connexion…</span></p>
+    <button id="logout" type="button">Se déconnecter</button>
+  </aside>
+
+  <main hidden>
+    <!-- URGENCES -->
+    <section id="view-urgences">
+      <header><h2>Urgences à domicile</h2><p>Chaque alerte critique d'un capteur déclenche la prise en charge : droits CNAM, créneau ou ambulance, fiche pour le médecin.</p></header>
+      <form id="sim-form" class="bar">
+        <label>Patient <select id="sim-patient"></select></label>
+        <label>Alerte
+          <select id="sim-type">
+            <option value="TACHYCARDIA">Tachycardie</option>
+            <option value="RESPIRATORY_DISTRESS">Détresse respiratoire</option>
+            <option value="FALL">Chute</option>
+            <option value="CARDIAC_ARREST_RISK">Risque d'arrêt cardiaque</option>
+          </select>
+        </label>
+        <button class="primary" type="submit">Déclencher une alerte</button>
+        <span class="hint">Les capteurs virtuels en envoient aussi d'eux-mêmes, environ toutes les 30 secondes.</span>
+      </form>
+      <div id="feed" class="feed"></div>
+    </section>
+
+    <!-- PRATICIEN -->
+    <section id="view-praticien" hidden>
+      <header><h2>Tableau de bord médical</h2><p>Une requête GraphQL ne ramène que les champs affichés : profil, constantes, alertes et traitement en un seul appel.</p></header>
+      <form id="filter-form" class="bar">
+        <label>Service
+          <select id="f-service"><option value="">Tous</option><option>Cardiologie</option><option>Pneumologie</option><option>Médecine interne</option></select>
+        </label>
+        <label>Pathologie <input id="f-patho" placeholder="ex. diabète"></label>
+        <label>Risque
+          <select id="f-risk"><option value="">Tous</option><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select>
+        </label>
+        <button class="primary" type="submit">Filtrer</button>
+      </form>
+      <div class="split">
+        <div><table id="patients-table"></table></div>
+        <div id="patient-detail" class="panel"><p class="empty">Sélectionnez un patient pour afficher son dossier.</p></div>
+      </div>
+      <details class="query"><summary>Requête envoyée</summary><pre id="last-query"></pre></details>
+    </section>
+
+    <!-- PATIENT -->
+    <section id="view-patient" hidden>
+      <header><h2>Espace patient</h2><p>Rendez-vous, ordonnances et coordonnées.</p></header>
+      <div class="bar"><label>Patient <select id="p-select"></select></label></div>
+      <div class="grid2">
+        <div class="panel"><h3>Mes coordonnées</h3><form id="profile-form"></form></div>
+        <div class="panel"><h3>Mes rendez-vous</h3><div id="appts"></div></div>
+        <div class="panel"><h3>Créneaux disponibles</h3><div id="slots"></div></div>
+        <div class="panel"><h3>Mes ordonnances</h3><div id="rx"></div></div>
+      </div>
+    </section>
+
+    <!-- ASSURANCE -->
+    <section id="view-assurance" hidden>
+      <header><h2>Assurance et dossier certifié</h2><p>Opérations SOAP : droits CNAM, feuille de soins, historique certifié et comparaison de garanties.</p></header>
+      <form id="soap-form" class="bar">
+        <label>Patient <select id="s-patient"></select></label>
+        <label>Acte <select id="s-acte"></select></label>
+        <label>Comparer avec <select id="s-acte2"></select></label>
+      </form>
+      <div class="bar">
+        <button data-op="verif">Vérifier les droits</button>
+        <button data-op="feuille">Émettre une feuille de soins</button>
+        <button data-op="histo">Consulter l'historique</button>
+        <button data-op="compare">Comparer les garanties</button>
+      </div>
+      <div id="soap-out" class="panel"><p class="empty">Choisissez une opération.</p></div>
+    </section>
+  </main>
+  <div id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

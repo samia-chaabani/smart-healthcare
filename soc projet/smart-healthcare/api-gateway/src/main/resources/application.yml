@@ -1,0 +1,58 @@
+server:
+  port: 8080
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: api-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8085/auth/.well-known/jwks.json}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+                allowedMethods: GET,POST,PUT,DELETE,OPTIONS
+                allowedHeaders: Authorization,Content-Type,Accept,SOAPAction
+                allowCredentials: true
+                maxAge: 3600
+          routes:
+            - id: auth-service
+              uri: ${AUTH_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - StripPrefix=1
+            - id: portal-rest
+              uri: ${PORTAL_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/portal/**
+              filters:
+                - StripPrefix=2
+            - id: dashboard-graphql
+              uri: ${DASHBOARD_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/dashboard/**
+              filters:
+                - StripPrefix=2
+            - id: patient-record-soap
+              uri: ${SOAP_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/soap/**
+              filters:
+                - StripPrefix=2
+            - id: orchestrator
+              uri: ${ORCHESTRATOR_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/orchestrator/**
+              filters:
+                - StripPrefix=2
+
+internal:
+  service-key: ${INTERNAL_SERVICE_KEY:}

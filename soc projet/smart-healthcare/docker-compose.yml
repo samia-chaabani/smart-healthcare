@@ -1,0 +1,287 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?set POSTGRES_USER in .env} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  postgres-setup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        until pg_isready -d postgres; do sleep 2; done
+        for database in soap portal dashboard auth; do
+          if [ "$$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$${database}'")" != "1" ]; then
+            createdb "$${database}"
+          fi
+        done
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_ADMIN_USER:?set RABBITMQ_ADMIN_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_ADMIN_PASSWORD:?set RABBITMQ_ADMIN_PASSWORD in .env}
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  rabbitmq-setup:
+    build:
+      context: .
+      dockerfile: docker/rabbitmq/Dockerfile
+    environment:
+      RABBITMQ_ADMIN_USER: ${RABBITMQ_ADMIN_USER:?set RABBITMQ_ADMIN_USER in .env}
+      RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD:?set RABBITMQ_ADMIN_PASSWORD in .env}
+      TELEMETRY_RABBITMQ_PASSWORD: ${TELEMETRY_RABBITMQ_PASSWORD:?set TELEMETRY_RABBITMQ_PASSWORD in .env}
+      ORCHESTRATOR_RABBITMQ_PASSWORD: ${ORCHESTRATOR_RABBITMQ_PASSWORD:?set ORCHESTRATOR_RABBITMQ_PASSWORD in .env}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: "no"
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/auth
+      DB_USERNAME: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DDL_AUTO: update
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private.pem
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt-public.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:?set JWT_KEY_ID in .env}
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      DEMO_PATIENT_P001_PASSWORD: ${DEMO_PATIENT_P001_PASSWORD:?set demo passwords in .env}
+      DEMO_PATIENT_P002_PASSWORD: ${DEMO_PATIENT_P002_PASSWORD:?set demo passwords in .env}
+      DEMO_PATIENT_P003_PASSWORD: ${DEMO_PATIENT_P003_PASSWORD:?set demo passwords in .env}
+      DEMO_PATIENT_P004_PASSWORD: ${DEMO_PATIENT_P004_PASSWORD:?set demo passwords in .env}
+      DEMO_PRACTITIONER_1_PASSWORD: ${DEMO_PRACTITIONER_1_PASSWORD:?set demo passwords in .env}
+      DEMO_PRACTITIONER_2_PASSWORD: ${DEMO_PRACTITIONER_2_PASSWORD:?set demo passwords in .env}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set demo passwords in .env}
+    volumes:
+      - ./docker/secrets:/run/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8085'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  patient-record-soap:
+    build:
+      context: .
+      dockerfile: patient-record-soap/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/soap
+      DB_USERNAME: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DDL_AUTO: update
+      H2_CONSOLE: "false"
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?set INTERNAL_SERVICE_KEY in .env}
+      SOAP_API_KEY: ${SOAP_API_KEY:?set SOAP_API_KEY in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8081'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  portal-rest:
+    build:
+      context: .
+      dockerfile: portal-rest/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/portal
+      DB_USERNAME: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DDL_AUTO: update
+      H2_CONSOLE: "false"
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?set INTERNAL_SERVICE_KEY in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8082'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  dashboard-graphql:
+    build:
+      context: .
+      dockerfile: dashboard-graphql/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/dashboard
+      DB_USERNAME: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DDL_AUTO: update
+      H2_CONSOLE: "false"
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?set INTERNAL_SERVICE_KEY in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8083'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  telemetry-grpc:
+    build:
+      context: .
+      dockerfile: telemetry-grpc/Dockerfile
+    environment:
+      TELEMETRY_RABBITMQ_ENABLED: "true"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: telemetry
+      RABBITMQ_PASSWORD: ${TELEMETRY_RABBITMQ_PASSWORD:?set TELEMETRY_RABBITMQ_PASSWORD in .env}
+      GRPC_API_KEY: ${GRPC_API_KEY:?set GRPC_API_KEY in .env}
+      GRPC_TLS_ENABLED: "true"
+      GRPC_TLS_CERTIFICATE: file:/run/secrets/grpc/server.crt
+      GRPC_TLS_PRIVATE_KEY: file:/run/secrets/grpc/server.key
+    volumes:
+      - ./docker/secrets/grpc:/run/secrets/grpc:ro
+    depends_on:
+      rabbitmq-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/9090'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: orchestrator/Dockerfile
+    environment:
+      GRPC_CLIENT_TELEMETRY_ADDRESS: static://telemetry-grpc:9090
+      GRPC_TLS_TRUST_CERT: file:/run/secrets/grpc/server.crt
+      GRPC_API_KEY: ${GRPC_API_KEY:?set GRPC_API_KEY in .env}
+      SERVICES_SOAP_URL: http://patient-record-soap:8081
+      SERVICES_PORTAL_URL: http://portal-rest:8082
+      SERVICES_DASHBOARD_URL: http://dashboard-graphql:8083
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?set INTERNAL_SERVICE_KEY in .env}
+      SOAP_API_KEY: ${SOAP_API_KEY:?set SOAP_API_KEY in .env}
+      ALERTS_SOURCE: rabbitmq
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: orchestrator
+      RABBITMQ_PASSWORD: ${ORCHESTRATOR_RABBITMQ_PASSWORD:?set ORCHESTRATOR_RABBITMQ_PASSWORD in .env}
+    volumes:
+      - ./docker/secrets/grpc:/run/secrets/grpc:ro
+    depends_on:
+      rabbitmq-setup:
+        condition: service_completed_successfully
+      telemetry-grpc:
+        condition: service_healthy
+      patient-record-soap:
+        condition: service_healthy
+      portal-rest:
+        condition: service_healthy
+      dashboard-graphql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8084'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  sensor-simulator:
+    build:
+      context: .
+      dockerfile: sensor-simulator/Dockerfile
+    environment:
+      GRPC_CLIENT_TELEMETRY_ADDRESS: static://telemetry-grpc:9090
+      GRPC_TLS_TRUST_CERT: file:/run/secrets/grpc/server.crt
+      GRPC_API_KEY: ${GRPC_API_KEY:?set GRPC_API_KEY in .env}
+    volumes:
+      - ./docker/secrets/grpc:/run/secrets/grpc:ro
+    depends_on:
+      telemetry-grpc:
+        condition: service_healthy
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    environment:
+      AUTH_URL: http://auth-service:8085
+      AUTH_JWKS_URI: http://auth-service:8085/auth/.well-known/jwks.json
+      PORTAL_URL: http://portal-rest:8082
+      DASHBOARD_URL: http://dashboard-graphql:8083
+      SOAP_URL: http://patient-record-soap:8081
+      ORCHESTRATOR_URL: http://orchestrator:8084
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?set INTERNAL_SERVICE_KEY in .env}
+      SOAP_API_KEY: ${SOAP_API_KEY:?set SOAP_API_KEY in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      orchestrator:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8888:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  web-client:
+    build:
+      context: ./web-client
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:80"
+
+volumes:
+  pgdata:
+  rabbitmqdata:

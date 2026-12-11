@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package healthcare.telemetry;
+
+option java_multiple_files = true;
+option java_package = "tn.health.grpc";
+option java_outer_classname = "TelemetryProto";
+
+// Service de télémétrie médicale et d'alertes d'urgence temps réel.
+service TelemetryService {
+  // Le capteur IoT envoie un flux continu de constantes ; la centrale répond
+  // immédiatement par un flux d'alertes (streaming bidirectionnel).
+  rpc StreamVitals (stream VitalSign) returns (stream Alert);
+
+  // Abonnement à toutes les alertes (utilisé par l'orchestrateur).
+  rpc SubscribeAlerts (SubscribeRequest) returns (stream Alert);
+
+  // Dernière constante connue d'un patient.
+  rpc GetLatestVital (PatientRef) returns (VitalSign);
+}
+
+message VitalSign {
+  string patient_id = 1;
+  int32 heart_rate = 2;      // bpm
+  int32 spo2 = 3;            // saturation en oxygène (%)
+  double temperature = 4;    // °C
+  int32 systolic = 5;        // mmHg
+  int32 diastolic = 6;       // mmHg
+  bool fall_detected = 7;
+  int64 timestamp = 8;       // epoch millis
+}
+
+enum AlertType {
+  ALERT_TYPE_UNKNOWN = 0;
+  ALERT_TYPE_CARDIAC_ARREST_RISK = 1;
+  ALERT_TYPE_TACHYCARDIA = 2;
+  ALERT_TYPE_BRADYCARDIA = 3;
+  ALERT_TYPE_RESPIRATORY_DISTRESS = 4;
+  ALERT_TYPE_FALL = 5;
+  ALERT_TYPE_HIGH_FEVER = 6;
+  ALERT_TYPE_HYPERTENSIVE_CRISIS = 7;
+}
+
+enum Severity {
+  SEVERITY_LOW = 0;
+  SEVERITY_MEDIUM = 1;
+  SEVERITY_CRITICAL = 2;
+}
+
+message Alert {
+  string alert_id = 1;
+  string patient_id = 2;
+  AlertType type = 3;
+  Severity severity = 4;
+  string message = 5;
+  VitalSign vital = 6;
+  int64 timestamp = 7;
+}
+
+message SubscribeRequest { string subscriber_id = 1; }
+message PatientRef { string patient_id = 1; }

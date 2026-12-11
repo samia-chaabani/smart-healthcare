@@ -1,0 +1,5 @@
+**/target
+.git
+.idea
+*.iml
+web-client/node_modules

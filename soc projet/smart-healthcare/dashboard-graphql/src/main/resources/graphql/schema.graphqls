@@ -1,0 +1,105 @@
+# SDL du tableau de bord médical (GraphQL)
+
+type Query {
+  "Filtrage dynamique des patients (service hospitalier, pathologie, niveau de risque)"
+  patients(service: String, pathologie: String, risk: String): [Patient!]!
+  patientById(id: ID!): Patient
+  "Historique de soins agrégé à la demande"
+  careHistory(patientId: ID!, limit: Int = 10, type: String): [CareEvent!]!
+  "Fiches d'intervention d'urgence (les plus récentes en premier)"
+  interventions: [Intervention!]!
+  intervention(id: ID!): Intervention
+}
+
+type Mutation {
+  recordAlert(input: AlertInput!): Alert!
+  createIntervention(input: InterventionInput!): Intervention!
+}
+
+type Patient {
+  id: ID!
+  firstName: String!
+  lastName: String!
+  age: Int!
+  service: String!
+  pathologie: String!
+  "LOW | MEDIUM | HIGH | CRITICAL"
+  risk: String!
+  vitals(last: Int = 1): [VitalSign!]!
+  alerts(last: Int = 5): [Alert!]!
+  treatment: [Medication!]!
+  history(limit: Int = 5): [CareEvent!]!
+}
+
+type VitalSign {
+  patientId: ID!
+  heartRate: Int!
+  spo2: Int!
+  temperature: Float!
+  systolic: Int!
+  diastolic: Int!
+  timestamp: String!
+}
+
+type Alert {
+  id: ID!
+  patientId: ID!
+  type: String!
+  severity: String!
+  message: String!
+  timestamp: String!
+}
+
+type Medication {
+  name: String!
+  dosage: String!
+  frequency: String!
+}
+
+type CareEvent {
+  id: ID!
+  patientId: ID!
+  type: String!
+  date: String!
+  description: String!
+}
+
+type Intervention {
+  id: ID!
+  createdAt: String!
+  status: String!
+  insuranceCovered: Boolean!
+  reimbursementRate: Int
+  appointmentId: String
+  ambulanceId: String
+  patient: Patient!
+  alert: Alert
+  latestVitals: VitalSign
+  treatment: [Medication!]!
+}
+
+input VitalInput {
+  heartRate: Int!
+  spo2: Int!
+  temperature: Float!
+  systolic: Int!
+  diastolic: Int!
+}
+
+input AlertInput {
+  patientId: ID!
+  type: String!
+  severity: String!
+  message: String!
+  vital: VitalInput
+}
+
+input InterventionInput {
+  patientId: ID!
+  alertId: ID!
+  insuranceCovered: Boolean!
+  reimbursementRate: Int
+  appointmentId: String
+  ambulanceId: String
+  status: String!
+}
